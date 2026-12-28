@@ -1,6 +1,6 @@
 'use strict';
 
-const mayfairInteriorTour = 'https://tour.panoee.net/6b31ed0c1dfafb522fd4cb49/guest-bed-02-360';
+const mayfairInteriorTour = 'https://tour.panoee.net/6b31ed0c1dfafb522fd4cb49';
 const unlockedPlanFloors = Array.from({ length: 15 }, (_, index) => 23 - index);
 const defaultPlanFloor = unlockedPlanFloors[0];
 const mobileLayoutQuery = '(max-width: 760px), (max-aspect-ratio: 6/5), (max-height: 500px) and (max-width: 1000px)';
@@ -15,7 +15,7 @@ function getHomeTypeFloors(type) {
 }
 
 function isHomeTypeUnlocked(type) {
-  if (type === 'combined') return isPlanUnlocked(22);
+  if (type === 'combined') return isPlanUnlocked(22);	
   if (type === 'duplex') return isPlanUnlocked(22) && isPlanUnlocked(23);
   return true;
 }
