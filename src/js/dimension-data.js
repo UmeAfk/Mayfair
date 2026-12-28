@@ -1,7 +1,7 @@
 'use strict';
 
 // Desktop only: 1 = labelled image, 2 = hover dots, 3 = all measurements. Mobile always uses 1.
-const dimensionDisplayMode = 2;
+const dimensionDisplayMode = 1;
 
 // Room measurements transcribed from the supplied dimension sheets.
 const dimensionRoomData = {
