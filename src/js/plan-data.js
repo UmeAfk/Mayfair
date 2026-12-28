@@ -1,6 +1,6 @@
 'use strict';
 
-const mayfairInteriorTour = 'https://tour.panoee.net/699e855037fc1eaf248a58a4/69a13a05b16f6a4a85194f70';
+const mayfairInteriorTour = 'https://tour.panoee.net/6b31ed0c1dfafb522fd4cb49/guest-bed-02-360';
 const unlockedPlanFloors = Array.from({ length: 15 }, (_, index) => 23 - index);
 const defaultPlanFloor = unlockedPlanFloors[0];
 const mobileLayoutQuery = '(max-width: 760px), (max-aspect-ratio: 6/5), (max-height: 500px) and (max-width: 1000px)';
