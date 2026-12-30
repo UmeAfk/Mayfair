@@ -1,4 +1,3 @@
-source/
 .env
 .env.*
 **/.env
@@ -13,4 +12,3 @@ __pycache__/
 *.log
 recordings/
 .local-data/
-assets/top/*.png

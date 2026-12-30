@@ -268,24 +268,6 @@ const planCrops = {
   23: [975, 462, 3026, 2580]
 };
 
-const planThumbnails = {
-  9: '9_Thumbnail.webp',
-  10: '10_Thumbnail.webp',
-  11: '11_Thumbnail.webp',
-  12: '12_Thumbnail.webp',
-  13: '13_Thumbnail.webp',
-  14: '14_Thumbnail.webp',
-  15: '15_Thumbnail.webp',
-  16: '16_Thumbnail.webp',
-  17: '17_Thumbnail.webp',
-  18: '18_Thumbnail.webp',
-  19: '19_Thumbnail.webp',
-  20: '20_Thumbnail.webp',
-  21: '21_Thumbnail.webp',
-  22: '22_Thumbnail.webp',
-  23: '23_Thumbnail.webp'
-};
-
 // Joined north residences end at the bathroom walls above the adjacent void.
 const joinedNorthOutline = '1214,402 1402,402 1402,506 1505,506 1505,402 1867,402 1867,428 2069,428 2069,521 2145,521 2145,462 2365,462 2365,747 2269,747 2269,841 1998,841 1998,999 1443,999 1443,841 1214,841';
 
@@ -426,7 +408,7 @@ function warmFloorPlans(firstFloor = defaultPlanFloor) {
   // Start the selected floor first, followed by nearby floors. Two background
   // downloads leave capacity for the intro, tower and a user's next action.
   const levels = [...unlockedPlanFloors].sort((a, b) => Math.abs(a - firstFloor) - Math.abs(b - firstFloor));
-  const sources = levels.flatMap(level => [...plans[level].slice(0, 2), planThumbnails[level]])
+  const sources = levels.flatMap(level => plans[level].slice(0, 2))
     .map(planImageSource);
   for (const source of sources) {
     if (!queuedPlanMedia.has(source)) {

@@ -21,8 +21,9 @@ assets/fonts/                               Local fonts and licenses
 assets/hero/                                Building render
 assets/plans/                               Floor plan images
 assets/gallery/                             Full-size and thumbnail images
-source/                                     Original hero reference, excluded from deployment
 ```
+
+Store editable image originals outside the project. Use WebP for website raster images and SVG for vector artwork.
 
 ## Local preview
 

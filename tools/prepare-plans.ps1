@@ -44,7 +44,5 @@ foreach ($floor in $Floors) {
     if ($LASTEXITCODE -ne 0) { throw "Floor $floor outline export failed" }
     & ffmpeg -y -v error -i $furnished -c:v libwebp -lossless 1 -compression_level 6 (Join-Path $outputRoot "${floor}_2D.webp")
     if ($LASTEXITCODE -ne 0) { throw "Floor $floor furnished export failed" }
-    & ffmpeg -y -v error -i $outline -vf 'scale=720:-1' -c:v libwebp -lossless 1 -compression_level 6 (Join-Path $outputRoot "${floor}_Thumbnail.webp")
-    if ($LASTEXITCODE -ne 0) { throw "Floor $floor thumbnail export failed" }
-    Write-Output "Prepared Floor $floor viewer images and thumbnail"
+    Write-Output "Prepared Floor $floor viewer images"
 }

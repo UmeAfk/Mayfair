@@ -297,7 +297,7 @@ function showPhoto(index) {
 
 function photoSource(id, thumbnail = false) {
   if (category === 'cutsection') return MayfairDimensions.sourceFor(id);
-  return 'assets/gallery/' + category + '-' + id + (thumbnail ? '-thumb' : '') + '.jpg';
+  return 'assets/gallery/' + category + '-' + id + (thumbnail ? '-thumb' : '') + '.webp';
 }
 
 function updateMeasurements() {

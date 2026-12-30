@@ -23,7 +23,6 @@ async function copyPublic(source, destination, extensions) {
       await mkdir(to, { recursive: true });
       await copyPublic(from, to, extensions);
     } else if (entry.isFile() && extensions.has(path.extname(entry.name).toLowerCase())) {
-      if (path.resolve(source) === path.join(root, 'assets', 'top') && path.extname(entry.name).toLowerCase() === '.png') continue;
       await copyFile(from, to);
     }
   }
@@ -35,7 +34,7 @@ for (const filename of ['index.html', 'floor-plan.html', 'gallery.html', 'admin.
 }
 for (const [folder, extensions] of [
   ['src', new Set(['.js', '.css'])],
-  ['assets', new Set(['.svg', '.png', '.jpg', '.jpeg', '.webp', '.mp4', '.woff2', '.txt'])]
+  ['assets', new Set(['.svg', '.webp', '.mp4', '.woff2', '.txt'])]
 ]) {
   const source = path.join(root, folder);
   if ((await lstat(source)).isSymbolicLink()) throw new Error('Public directories must not be symlinks');

@@ -1,6 +1,6 @@
 'use strict';
 
-// Slab edges measured from source/hero-reference.tif in the SVG coordinate space, top to bottom.
+// Slab edges measured from the original hero render in SVG coordinates, top to bottom.
 const slabEdges = [
   [[377,188],[590,166],[685,190]],
   [[377,212],[590,192],[685,215]],
@@ -253,10 +253,10 @@ function update() {
   planButton.hidden = !canExplore;
   previewButton.setAttribute('aria-label', usesReference ? 'Open Floor 19 reference layout' : 'Open floor plan');
   planButton.querySelector('span').textContent = usesReference ? 'View reference plan' : 'Explore floor plan';
-  const thumbnail = plan && (planThumbnails[previewFloor] ?? plan[0]);
-  if (plan && previewOutline.getAttribute('href') !== planImageSource(thumbnail)) {
-    preparePlanImage(planImageSource(thumbnail)).then(() => {
-      if (selectedFloor === previewFloor) placePlanImage(previewOutline, previewFloor, thumbnail);
+  const outline = plan?.[0];
+  if (outline && previewOutline.getAttribute('href') !== planImageSource(outline)) {
+    preparePlanImage(planImageSource(outline)).then(() => {
+      if (selectedFloor === previewFloor) placePlanImage(previewOutline, previewFloor, outline);
     }).catch(() => {});
   }
   if (canExplore) prepareFloorPlan(selectedFloor).catch(() => {});

@@ -4,7 +4,7 @@ This viewer has public static images and a server-side collection API. The name/
 
 ## Protections included
 
-- Vercel deploys the generated `dist/` public directory plus the `api/curation.js` function and its server dependencies. The static build uses an extension allowlist and rejects symlinks. It excludes repository metadata, tools, environment files, keys, local database files, and `source/` documents.
+- Vercel deploys the generated `dist/` public directory and the API functions with their server dependencies. The static build uses an extension allowlist and rejects symlinks. It excludes repository metadata, tools, environment files, keys, and local database files.
 - `.env` variants and private key files are ignored by Git and deployment uploads. Ignore rules do not remove previously committed secrets. If a real secret is ever committed, revoke/rotate it and remove it from history as appropriate.
 - No credentials should be placed in HTML, JavaScript, CSS, URLs, or images. Moving a secret into a frontend environment variable does not hide it; any future service credential belongs on a server or in the hosting secret store.
 - URL inputs are reduced to known floors, residence modes, areas, lighting modes, and measurement units. UI text uses `textContent`; HTML injection APIs and inline script handlers are not used.
