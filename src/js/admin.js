@@ -155,10 +155,10 @@
       const name = el('button',v.name+' ↗','link');
       name.onclick = () => openTab('analytics',v.id);
       if (analytics) return [name,el('strong',number(v.total_clicks),'mint'),duration(v.total_active_seconds),
-        number(v.page_views),v.floors.join(', ')||'—',stamp(v.last_seen),join(v.browser,v.device),join(v.city,v.country)];
+        number(v.page_views),v.floors.join(', ')||'—',stamp(v.last_seen),join(v.browser,v.device),join(v.city,v.region,v.country)];
       return [name,v.phone,chips(v.favourites)];
     });
-    const headers=analytics?['Visitor','Clicks','Active time','Views','Floors','Last seen','Browser & device','Location']:['Name','Mobile','Favourites'];
+    const headers=analytics?['Visitor','Clicks','Active time','Views','Floors','Last seen','Browser & device','City / State / Country']:['Name','Mobile','Favourites'];
     $('list').replaceChildren(table(headers,rows));
     $('count').textContent = number(total)+' visitors · Page '+page;
     $('previous').disabled = page<=1;
@@ -183,6 +183,7 @@
     }
     $('person').replaceChildren(group('row',back,el('span','Registered '+stamp(v.created_at),'muted')),
       group('row',el('h2',v.name),el('strong',v.phone,'mint')),
+      el('p','Approximate location - '+location(activity.find(a=>a.city||a.region||a.country)||v.initial_context),'muted'),
       metrics({'Clicks':number(v.total_clicks),'Active time':duration(v.total_active_seconds),
         'Most clicked unit':clicks[0]?.[0]??'—','Most time by unit':times[0]?.[1]?times[0][0]:'—'}),
       group('grid',card('Floors checked',chips([...floors].sort((a,b)=>a-b))),
@@ -257,6 +258,7 @@
       if (ticket!==revision) return;
       $('login').hidden=true;
       $('dashboard').hidden=false;
+      $('geo-credit').hidden=next!=='analytics';
       status();
       if (section==='settings') $('mode-form').elements.mode.value=String(result.dimensionMode??dimensionDisplayMode);
       else if (section==='home') overview(result);

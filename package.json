@@ -8,6 +8,7 @@
     "start": "node server.js",
     "owner-key": "node tools/owner-key.cjs",
     "test": "node --test tests/*.test.cjs",
+    "postbuild": "node tools/update-city.mjs",
     "build": "node tools/build.mjs",
     "preview": "node tools/serve.cjs",
     "dev": "npm run build && node tools/serve.cjs"

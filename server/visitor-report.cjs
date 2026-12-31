@@ -23,6 +23,7 @@ module.exports = async function visitorReport({visitors,totals}) {
     doc.fillColor('white').fontSize(22).text('Visitor report',30,38);
     doc.font('Helvetica').fontSize(10).text(generated+' UTC     /     Page '+(++page),590,22,{width:218,align:'right'});
     doc.text([totals.visitors+' visitors',totals.favourites+' favourites',totals.clicks+' clicks',elapsed(totals.seconds)+' active'].join('     |     '),287,49,{width:521,align:'right'});
+    doc.fontSize(8).text('IP location by DB-IP (CC BY 4.0)',30,67,{link:'https://db-ip.com/'});
     let x=30;
     doc.font('Helvetica-Bold').fontSize(9).fillColor('#21695e');
     headers.forEach((label,i)=>{doc.text(label,x+5,99);x+=widths[i];});
@@ -33,7 +34,7 @@ module.exports = async function visitorReport({visitors,totals}) {
   visitors.forEach((v,index)=>{
     const cells=[v.name+'\n'+v.phone,v.favourites.join(', ')||'—',v.floors.join(', ')||'—',
       String(v.total_clicks),elapsed(v.total_active_seconds),v.browser+'\n'+v.device,
-      [v.city,v.country].filter(Boolean).join(', ')||'—',v.last_seen.slice(0,16).replace('T','\n')];
+      [v.city,v.region,v.country].filter(Boolean).join(', ')||'—',v.last_seen.slice(0,16).replace('T','\n')];
     const lines=cells.map((cell,i)=>cell.split('\n').map(text=>({
       text,font:/[\u0900-\u097f]/.test(text)?'Devanagari':'Helvetica',width:widths[i]-10
     })));

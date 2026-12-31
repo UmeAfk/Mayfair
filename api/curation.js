@@ -39,7 +39,8 @@ async function readBody(req) {
   catch { throw Object.assign(new Error('Invalid JSON'), { status: 400 }); }
 }
 
-function context(req, input = {}) {
+const {locate} = require('../server/location.cjs');
+async function context(req, input = {}) {
   if (!input || typeof input !== 'object') input = {};
   return JSON.stringify({
     browser: trimmed(req.headers['user-agent'], 500),
@@ -47,7 +48,7 @@ function context(req, input = {}) {
     screen: trimmed(input.screen, 30), device: trimmed(req.headers['sec-ch-ua-mobile'], 10),
     floor: Number.isInteger(input.floor) && input.floor >= 9 && input.floor <= 23 ? input.floor : null,
     unit: availableUnits.has(input.unit) ? input.unit : null,
-    city: '', region: '', country: ''
+    ...(mysql ? await locate(req) : {city:'',region:'',country:''})
   });
 }
 
@@ -109,7 +110,7 @@ module.exports = async function handler(req, res) {
       await query(`INSERT INTO mayfair_visitors
         (id,token_hash,name,phone,consent_version,created_at,context,sales_opt_in)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-        [id,hash(token),name,phone,'mayfair-v3',created,context(req,body.context),body.salesOptIn===true?1:0]);
+        [id,hash(token),name,phone,'mayfair-v3',created,await context(req, body.context),body.salesOptIn===true?1:0]);
       cookie(req, res, token);
       return reply(res, 201, { profile: { name, favourites: [] } });
     }
@@ -121,7 +122,7 @@ module.exports = async function handler(req, res) {
       return reply(res,200,{ok:true});
     }
     if (body.action === 'activity') {
-      const a = body.activity || {}, c = JSON.parse(context(req, body.context));
+      const a = body.activity || {}, c = JSON.parse(await context(req, body.context));
       if (!/^[a-f0-9-]{36}$/.test(a.id || '') || !/^[a-f0-9-]{36}$/.test(a.sessionId || '') || !['tower','plan','gallery'].includes(a.page))
         return reply(res, 400, {error:'Invalid activity record.'});
       const clicks = Number.isInteger(a.clicks) && a.clicks >= 0 && a.clicks <= 100000 ? a.clicks : 0;
@@ -150,7 +151,7 @@ module.exports = async function handler(req, res) {
       return reply(res,200,{ok:true});
     } else if (body.action === 'visit') {
       await query('INSERT INTO mayfair_visits (id,visitor_id,created_at,context) VALUES ($1,$2,$3,$4)',
-        [randomUUID(), visitor.id, new Date().toISOString(), context(req, body.context)]);
+        [randomUUID(), visitor.id, new Date().toISOString(), await context(req, body.context)]);
     } else if (body.action === 'favourite' && availableUnits.has(body.unit) && typeof body.saved === 'boolean') {
       if (body.saved) await query(mysql ? 'INSERT INTO mayfair_favourites (visitor_id,unit,created_at) VALUES ($1,$2,$3) ON DUPLICATE KEY UPDATE unit=VALUES(unit)' : 'INSERT INTO mayfair_favourites (visitor_id,unit,created_at) VALUES ($1,$2,$3) ON CONFLICT (visitor_id,unit) DO NOTHING',
         [visitor.id, body.unit, new Date().toISOString()]);

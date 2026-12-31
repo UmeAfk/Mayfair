@@ -16,3 +16,4 @@ recordings/
 # Local hosting handoff and internal rollout notes
 /HOSTINGER.local.md
 /MIGRATION-CHECKLIST.md
+server/city.mmdb*

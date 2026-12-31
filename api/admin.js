@@ -40,15 +40,16 @@ async function data(search='',limit=50,offset=0){
   const ids=visitors.map(v=>v.id), placeholders=ids.map((_,i)=>'$'+(i+1)).join(',');
   const [favourites,activity,visits]=await Promise.all([
     query(`SELECT visitor_id,unit FROM mayfair_favourites WHERE visitor_id IN (${placeholders}) ORDER BY unit`,ids),
-    query(`SELECT visitor_id,floor,browser,device_type,city,country,last_seen_at FROM mayfair_activity WHERE visitor_id IN (${placeholders}) ORDER BY last_seen_at DESC`,ids),
+    query(`SELECT visitor_id,floor,browser,device_type,city,region,country,last_seen_at FROM mayfair_activity WHERE visitor_id IN (${placeholders}) ORDER BY last_seen_at DESC`,ids),
     query(`SELECT visitor_id,created_at,context FROM mayfair_visits WHERE visitor_id IN (${placeholders}) ORDER BY created_at DESC`,ids)]);
   return {totals,visitors:visitors.map(row=>{
     const records=activity.filter(a=>a.visitor_id===row.id), old=visits.filter(a=>a.visitor_id===row.id);
     const initial=parse(row.context), latest=records[0], inferred=environment(initial.browser);
+    const place=records.find(r=>r.city||r.region||r.country)||initial;
     return {...cleanVisitor(row),favourites:favourites.filter(f=>f.visitor_id===row.id).map(f=>Number(f.unit)),
       floors:[...new Set([...records.map(a=>a.floor),...old.map(a=>parse(a.context).floor),initial.floor].filter(f=>f>=9&&f<=23))].sort((a,b)=>a-b),
       browser:latest?.browser||inferred.browser,device:latest?.device_type||inferred.device,
-      city:latest?.city||initial.city||'',country:latest?.country||initial.country||'',
+      city:place.city||'',region:place.region||'',country:place.country||'',
       last_seen:latest?.last_seen_at||old[0]?.created_at||row.created_at};
   })};
 }
@@ -104,22 +105,6 @@ module.exports=async(req,res)=>{
     if(!session)return reply(res,401,{error:'Sign in to continue.'});
     if(req.method==='DELETE'){await query('DELETE FROM mayfair_admin_sessions WHERE token_hash=$1',[session]);cookie(req,res,'',0);return reply(res,200,{authenticated:false});}
     const url=new URL(req.url,'http://localhost');
-    if(action==='proxy-check'){
-      const seen=new Map();
-      const kind=value=>{
-        const addr=value.trim();
-        if(!require('net').isIP(addr))return 'unknown';
-        if(addr==='192.0.2.15')return 'sample';
-        if(!seen.has(addr))seen.set(addr,seen.size+1);
-        return require('ipaddr.js').process(addr).range()+seen.get(addr);
-      };
-      const result={peer:kind(req.socket.remoteAddress)};
-      for(const [key,value] of Object.entries(req.headers)){
-        if(/ip$|forwarded-for|connecting-ip|client-ip|cdn.*addr/.test(key))
-          result[key]=String(value).split(',').slice(-6).map(kind);
-      }
-      return reply(res,200,result);
-    }
     if(action==='overview')return reply(res,200,await overview());
     if(action==='settings'){
       const [settings]=await query('SELECT dimension_mode FROM mayfair_settings WHERE id=1');
@@ -163,9 +148,9 @@ module.exports=async(req,res)=>{
         res.setHeader('Content-Disposition','attachment; filename="mayfair-visitors.pdf"');
         return res.end(pdf);
       }
-      const ExcelJS=require('exceljs');const book=new ExcelJS.Workbook();book.creator='Mayfair Admin';book.created=new Date();
+      const ExcelJS=require('exceljs');const book=new ExcelJS.Workbook();book.creator='Mayfair Admin';book.description='Approximate IP location by DB-IP (https://db-ip.com), CC BY 4.0';book.created=new Date();
       function sheet(name,rows,columns){const s=book.addWorksheet(name,{views:[{state:'frozen',ySplit:1}],pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}});s.columns=columns.map(([key,header,width])=>({key,header,width:width||22}));s.addRows(rows);s.getRow(1).font={bold:true,color:{argb:'FFFFFFFF'}};s.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF203E45'}};s.autoFilter={from:{row:1,column:1},to:{row:Math.max(1,s.rowCount),column:columns.length}};}
-      sheet('Visitors',result.visitors.map(v=>({...v,favourites:v.favourites.join(', '),floors:v.floors.join(', '),initial_context:JSON.stringify(v.initial_context)})),[['id','Visitor ID',38],['name','Name'],['phone','Mobile'],['created_at','Registered (UTC)',28],['favourites','Favourite units',30],['floors','Floors checked',28],['total_clicks','Clicks'],['total_active_seconds','Active seconds'],['page_views','Tracked views'],['browser','Browser',30],['device','Device'],['city','City'],['country','Country'],['last_seen','Last seen (UTC)',28],['callback_requested','Callback requested'],['consent_version','Consent version',28],['initial_context','Initial visit context',70]]);
+      sheet('Visitors',result.visitors.map(v=>({...v,favourites:v.favourites.join(', '),floors:v.floors.join(', '),initial_context:JSON.stringify(v.initial_context)})),[['id','Visitor ID',38],['name','Name'],['phone','Mobile'],['created_at','Registered (UTC)',28],['favourites','Favourite units',30],['floors','Floors checked',28],['total_clicks','Clicks'],['total_active_seconds','Active seconds'],['page_views','Tracked views'],['browser','Browser',30],['device','Device'],['city','City'],['region','State / Region'],['country','Country'],['last_seen','Last seen (UTC)',28],['callback_requested','Callback requested'],['consent_version','Consent version',28],['initial_context','Initial visit context',70]]);
       const ids=new Set(result.visitors.map(v=>v.id));
       for(const [table,title] of [['mayfair_activity','Activity'],['mayfair_favourite_events','Favourite history'],['mayfair_visits','Legacy visits'],['mayfair_unit_clicks','Unit selections']]){
         const all=await query(`SELECT * FROM ${table}`);const rows=all.filter(r=>ids.has(r.visitor_id));
