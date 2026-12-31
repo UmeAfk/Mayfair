@@ -391,7 +391,7 @@ function renderPlan() {
     let pointerType = 'mouse';
     let lastTouch = 0;
     hotspot.addEventListener('pointerdown', event => { pointerType = event.pointerType; });
-    hotspot.addEventListener('click', event => {
+    function activateUnit(event) {
       MayfairCuration.unitClick(unitNumber);
       // Phones and tablets open on the first tap; desktop keeps selection
       // previews and its separate Explore action, including duplex switching.
@@ -416,7 +416,8 @@ function renderPlan() {
       }
       selectedArea = !combinedMode && selectedArea === area ? null : area;
       updateAreaRows();
-    });
+    }
+    hotspot.addEventListener('click', activateUnit);
     hotspot.addEventListener('keydown', event => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();
@@ -441,7 +442,8 @@ function renderPlan() {
         MayfairCuration.unitClick(unitNumber);
         switchDuplexFloor(floor === 22 ? 23 : 22);
       } else {
-        hotspot.dispatchEvent(new MouseEvent('click'));
+        // A second DOM click would also reach the document's analytics listener.
+        activateUnit({ detail: 0 });
       }
     });
     const totalArea = unitMeasurements[unitNumber]?.[3];
