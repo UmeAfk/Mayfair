@@ -104,6 +104,22 @@ module.exports=async(req,res)=>{
     if(!session)return reply(res,401,{error:'Sign in to continue.'});
     if(req.method==='DELETE'){await query('DELETE FROM mayfair_admin_sessions WHERE token_hash=$1',[session]);cookie(req,res,'',0);return reply(res,200,{authenticated:false});}
     const url=new URL(req.url,'http://localhost');
+    if(action==='proxy-check'){
+      const seen=new Map();
+      const kind=value=>{
+        const addr=value.trim();
+        if(!require('net').isIP(addr))return 'unknown';
+        if(addr==='192.0.2.15')return 'sample';
+        if(!seen.has(addr))seen.set(addr,seen.size+1);
+        return require('ipaddr.js').process(addr).range()+seen.get(addr);
+      };
+      const result={peer:kind(req.socket.remoteAddress)};
+      for(const [key,value] of Object.entries(req.headers)){
+        if(/ip$|forwarded-for|connecting-ip|client-ip|cdn.*addr/.test(key))
+          result[key]=String(value).split(',').slice(-6).map(kind);
+      }
+      return reply(res,200,result);
+    }
     if(action==='overview')return reply(res,200,await overview());
     if(action==='settings'){
       const [settings]=await query('SELECT dimension_mode FROM mayfair_settings WHERE id=1');
