@@ -54,14 +54,7 @@ schema.push(`CREATE TABLE IF NOT EXISTS mayfair_settings (
 async function store() {
   if (!ready) ready = (async () => {
     if (process.env.DB_ENGINE === 'mysql') return require('./mysql.cjs').query;
-    if (process.env.DATABASE_URL) {
-      const { Pool } = require('pg');
-      const url = new URL(process.env.DATABASE_URL);
-      if (['prefer', 'require', 'verify-ca'].includes(url.searchParams.get('sslmode'))) url.searchParams.set('sslmode', 'verify-full');
-      const pool = new Pool({ connectionString: url.toString(),
-        max: 3, connectionTimeoutMillis: 8000, idleTimeoutMillis: 10000 });
-      connection = async (sql, params = []) => (await pool.query(sql, params)).rows;
-    } else if (process.env.MAYFAIR_LOCAL_DB && !process.env.VERCEL) {
+    if (process.env.MAYFAIR_LOCAL_DB) {
       const { DatabaseSync } = require('node:sqlite');
       mkdirSync(dirname(process.env.MAYFAIR_LOCAL_DB), { recursive: true });
       const db = new DatabaseSync(process.env.MAYFAIR_LOCAL_DB);
@@ -82,7 +75,7 @@ async function store() {
         (SELECT COUNT(*) FROM mayfair_activity a WHERE a.visitor_id=v.id) AS page_views,
         (SELECT COUNT(*) FROM mayfair_favourites f WHERE f.visitor_id=v.id) AS favourite_count
       FROM mayfair_visitors v`;
-    if (process.env.MAYFAIR_LOCAL_DB && !process.env.DATABASE_URL) {
+    if (process.env.MAYFAIR_LOCAL_DB) {
       await connection('CREATE TABLE IF NOT EXISTS crm_agents (login TEXT PRIMARY KEY,password_hash TEXT NOT NULL,created_at TEXT NOT NULL)');
       await connection('CREATE TABLE IF NOT EXISTS crm_sessions (token_hash TEXT PRIMARY KEY, login TEXT NOT NULL REFERENCES crm_agents(login) ON DELETE CASCADE, expires_at TEXT NOT NULL)');
     }
@@ -90,13 +83,8 @@ async function store() {
       ...['activity','visits','unit_clicks','favourite_events'].map(name=>
         `CREATE INDEX IF NOT EXISTS mayfair_${name}_visitor ON mayfair_${name}(visitor_id)`),
       'CREATE INDEX IF NOT EXISTS mayfair_activity_date ON mayfair_activity(started_at)'];
-    if(process.env.DATABASE_URL){
-      // Batch cold-start DDL and avoid locking the summary view on every new instance.
-      await connection([`SELECT pg_advisory_xact_lock(26042026)`,...statements,
-        `DO $$ BEGIN IF to_regclass('mayfair_visitor_summary') IS NULL THEN
-         ${summaryView.replace('CREATE VIEW IF NOT EXISTS','CREATE VIEW')}; END IF; END $$`].join(';\n'));
-    }else for(const sql of [...statements,summaryView])await connection(sql);
-    if (process.env.MAYFAIR_LOCAL_DB && !process.env.DATABASE_URL) {
+    for(const sql of [...statements,summaryView])await connection(sql);
+    if (process.env.MAYFAIR_LOCAL_DB) {
       const columns=await connection("SELECT name FROM pragma_table_info('mayfair_visitors')");
       if (!columns.some(c=>c.name==='sales_opt_in')) await connection('ALTER TABLE mayfair_visitors ADD COLUMN sales_opt_in INTEGER NOT NULL DEFAULT 0');
     }

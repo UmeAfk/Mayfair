@@ -11,7 +11,7 @@ for (const filename of ['.env.local', '.env']) {
 process.env.MAYFAIR_LOCAL_DB ||= path.join(root, '.local-data', 'mayfair.sqlite');
 const api = require('../api/curation.js');
 const admin = require('../api/admin.js');
-const headers = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8')).headers[0].headers;
+const headers = require('../server/headers.json');
 const types = { '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8',
   '.css':'text/css; charset=utf-8','.webp':'image/webp','.svg':'image/svg+xml',
   '.mp4':'video/mp4','.woff2':'font/woff2','.txt':'text/plain' };

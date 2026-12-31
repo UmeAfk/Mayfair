@@ -50,7 +50,7 @@ Registration has a per-process throttle. Review edge rate limits and the visitor
 
 ## Changing the immersive tour
 
-Edit `mayfairInteriorTour` at the top of `src/js/plan-data.js`. If the replacement uses a different provider/origin, update `frame-src` and the sensor/fullscreen origins in `vercel.json` too. Rebuild and deploy after changing it.
+Edit `mayfairInteriorTour` at the top of `src/js/plan-data.js`. If the replacement uses a different provider/origin, update `frame-src` and the sensor/fullscreen origins in `server/headers.json` too. Rebuild and deploy after changing it.
 
 ## Private admin dashboard
 

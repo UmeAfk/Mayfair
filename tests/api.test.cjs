@@ -12,8 +12,6 @@ const { randomBytes, randomUUID, scryptSync } = require('node:crypto');
 const directory = mkdtempSync(path.join(tmpdir(), 'mayfair-test-'));
 if (!/^yb_test_[a-f0-9]+$/.test(process.env.MYSQL_DATABASE||'') || process.env.YB_TEST_MYSQL!=='1') delete process.env.DB_ENGINE;
 else after(()=>require('../server/mysql.cjs').close());
-delete process.env.DATABASE_URL;
-delete process.env.VERCEL;
 process.env.MAYFAIR_LOCAL_DB = path.join(directory, 'test.sqlite');
 const salt = randomBytes(16).toString('hex');
 process.env.ADMIN_PASSWORD_HASH = `scrypt$32768$8$1$${salt}$${scryptSync('temporary-test-password', salt, 64, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }).toString('hex')}`;

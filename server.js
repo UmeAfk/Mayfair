@@ -5,7 +5,6 @@ const fs = require('node:fs');
 const app = express();
 const local = process.env.YB_PREVIEW==='1' && process.env.NODE_ENV!=='production';
 if (local) {
-  delete process.env.DATABASE_URL;
   delete process.env.DB_ENGINE;
   process.env.MAYFAIR_LOCAL_DB=path.resolve('.local-data/hosting-preview.sqlite');
 } else {
@@ -18,7 +17,7 @@ const ui=path.resolve('hostinger');
 const admin=require('./api/admin');
 const curation=require('./api/curation');
 const {handler}=require('./server/crm.cjs');
-const headers=require('./vercel.json').headers[0].headers;
+const headers=require('./server/headers.json');
 app.disable('x-powered-by');
 app.enable('strict routing');
 app.use((req,res,next)=>{

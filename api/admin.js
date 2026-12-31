@@ -5,7 +5,7 @@ const {query,mysql,attempts}=require('../server/curation-store.cjs');
 const derive=promisify(scrypt), digest=value=>createHash('sha256').update(value).digest('hex');
 const cookieName='mayfair_admin';
 function reply(res,status,body){res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');res.end(JSON.stringify(body));}
-function cookie(req,res,token,age=28800){res.setHeader('Set-Cookie',`${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${mysql||process.env.VERCEL||req.socket?.encrypted?'; Secure':''}`);}
+function cookie(req,res,token,age=28800){res.setHeader('Set-Cookie',`${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${mysql||req.socket?.encrypted?'; Secure':''}`);}
 async function body(req){
   if(!String(req.headers['content-type']||'').startsWith('application/json'))throw Object.assign(new Error('Expected JSON'),{status:415});
   if(req.body&&typeof req.body==='object'){if(JSON.stringify(req.body).length>1024)throw Object.assign(new Error('Request too large'),{status:413});return req.body;}
@@ -74,7 +74,7 @@ module.exports=async(req,res)=>{
     const hash=process.env.ADMIN_PASSWORD_HASH?.trim();
     if(!hash)return reply(res,503,{error:'Admin sign-in is not configured.'});
     if(req.method!=='GET'){
-      const host=process.env.VERCEL?req.headers['x-forwarded-host']||req.headers.host:req.headers.host;
+      const host=req.headers.host;
       if(!req.headers.origin||new URL(req.headers.origin).host!==host)return reply(res,403,{error:'Please use this website to sign in.'});
     }
     const action=new URL(req.url,'http://localhost').searchParams.get('action')||'list';
@@ -88,7 +88,7 @@ module.exports=async(req,res)=>{
     if(req.method==='POST'){
       const input=await body(req);
       const bucket=Math.floor(Date.now()/900000);
-      const address=process.env.VERCEL?String(req.headers['x-forwarded-for']||'').split(',')[0]:req.socket?.remoteAddress||'local';
+      const address=req.socket?.remoteAddress||'local';
       for(const [key,maximum] of [[digest(hash+address)+':'+bucket,5],['global:'+bucket,30]]){
         if(Number(await attempts(key,bucket))>maximum){res.setHeader('Retry-After',String(900-Math.floor(Date.now()/1000)%900));return reply(res,429,{error:'Too many sign-in attempts. Please try again in 15 minutes.'});}
       }

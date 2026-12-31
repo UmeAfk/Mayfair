@@ -4,7 +4,6 @@ const { randomBytes, randomUUID, createHash } = require('node:crypto');
 const { query, mysql, attempts } = require('../server/curation-store.cjs');
 const { normaliseName, validName, nationalMobile, validMobile } = require('../src/js/contact-validation.js');
 const cookieName = 'mayfair_collection';
-const consentVersion = '2026-12-collection-v2';
 const availableUnits = new Set([1201,1601,2001,1401,1501,1801,1006,1007,1207,
   901,1001,1101,1301,1701,1901,2101,2201,2301,2207,2307,2006,2205,2305,
   903,1003,1103,1303,1403,1503,1703,1903,2003,2203,2303]);
@@ -21,7 +20,7 @@ function reply(res, status, value) {
 }
 
 function cookie(req, res, token, clear = false) {
-  const secure = mysql || process.env.VERCEL || req.socket?.encrypted;
+  const secure = mysql || req.socket?.encrypted;
   res.setHeader('Set-Cookie', `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${clear ? 0 : 7776000}${secure ? '; Secure' : ''}`);
 }
 
@@ -42,19 +41,13 @@ async function readBody(req) {
 
 function context(req, input = {}) {
   if (!input || typeof input !== 'object') input = {};
-  const trustedGeo = Boolean(process.env.VERCEL);
-  const location = header => {
-    try { return decodeURIComponent(trimmed(req.headers[header], 100)); } catch { return ''; }
-  };
   return JSON.stringify({
     browser: trimmed(req.headers['user-agent'], 500),
     language: trimmed(input.language, 60), timezone: trimmed(input.timezone, 100),
     screen: trimmed(input.screen, 30), device: trimmed(req.headers['sec-ch-ua-mobile'], 10),
     floor: Number.isInteger(input.floor) && input.floor >= 9 && input.floor <= 23 ? input.floor : null,
     unit: availableUnits.has(input.unit) ? input.unit : null,
-    city: trustedGeo ? location('x-vercel-ip-city') : '',
-    region: trustedGeo ? location('x-vercel-ip-country-region') : '',
-    country: trustedGeo ? location('x-vercel-ip-country') : ''
+    city: '', region: '', country: ''
   });
 }
 
@@ -80,7 +73,7 @@ module.exports = async function handler(req, res) {
     }
     if (req.method !== 'GET') {
       const origin = req.headers.origin;
-      const host = process.env.VERCEL ? req.headers['x-forwarded-host'] || req.headers.host : req.headers.host;
+      const host = req.headers.host;
       if (!origin || new URL(origin).host !== host) return reply(res, 403, { error: 'Please submit from this website.' });
     }
     const visitor = await session(req);
@@ -103,25 +96,20 @@ module.exports = async function handler(req, res) {
       if (!validMobile(body.phone)) return reply(res, 400, { error: 'Enter a valid 10-digit Indian mobile number starting with 6, 7, 8 or 9. Repeated and obvious dummy numbers are not accepted.' });
       if (body.consent !== true) return reply(res, 400, { error: 'Please agree to the favourites data-use notice to continue.' });
       const phone = '+91' + nationalMobile(body.phone);
-      const ip = trimmed(process.env.VERCEL ? req.headers['x-forwarded-for'] : req.socket?.remoteAddress, 100);
+      const ip = trimmed(req.socket?.remoteAddress, 100);
       const key = hash(mysql ? phone : ip), now = Date.now();
       if (registrations.size > 1000) for (const [key, value] of registrations) if (now - value.start > 3600000) registrations.delete(key);
       const limit = registrations.get(key);
       if (limit && now - limit.start < 3600000 && limit.count >= 12) return reply(res, 429, { error: 'Please try again later.' });
       registrations.set(key, limit && now - limit.start < 3600000 ? { start: limit.start, count: limit.count + 1 } : { start: now, count: 1 });
       const token = randomBytes(32).toString('hex'), id = randomUUID(), created = new Date().toISOString();
-      if (mysql || (process.env.MAYFAIR_LOCAL_DB && !process.env.DATABASE_URL && !process.env.VERCEL)) {
-        const bucket = Math.floor(now/900000);
-        if (await attempts('signups:'+bucket,bucket)>500)
-          return reply(res,429,{error:'Please try again later.'});
-        await query(`INSERT INTO mayfair_visitors
-          (id,token_hash,name,phone,consent_version,created_at,context,sales_opt_in)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-          [id,hash(token),name,phone,'mayfair-v3',created,context(req,body.context),body.salesOptIn===true?1:0]);
-      } else await query(`INSERT INTO mayfair_visitors
-        (id, token_hash, name, phone, callback_requested, consent_version, created_at, context)
+      const bucket = Math.floor(now/900000);
+      if (await attempts('signups:'+bucket,bucket)>500)
+        return reply(res,429,{error:'Please try again later.'});
+      await query(`INSERT INTO mayfair_visitors
+        (id,token_hash,name,phone,consent_version,created_at,context,sales_opt_in)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [id, hash(token), name, phone, 0, consentVersion, created, context(req, body.context)]);
+        [id,hash(token),name,phone,'mayfair-v3',created,context(req,body.context),body.salesOptIn===true?1:0]);
       cookie(req, res, token);
       return reply(res, 201, { profile: { name, favourites: [] } });
     }
