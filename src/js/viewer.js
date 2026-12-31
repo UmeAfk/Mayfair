@@ -402,7 +402,9 @@ async function openPlan() {
 range.addEventListener('input', () => selectFloor(Number(range.value)));
 previewButton.addEventListener('click', openPlan);
 planButton.addEventListener('click', openPlan);
-document.querySelector('#choose-floor').addEventListener('click', () => picker.showModal());
+const chooseFloor = document.querySelector('#choose-floor');
+chooseFloor.addEventListener('click', () => picker.showModal());
+chooseFloor.disabled = false;
 document.querySelector('#panel-toggle').addEventListener('click', event => {
   const collapsed = document.querySelector('#floor-console').classList.toggle('is-collapsed');
   event.currentTarget.setAttribute('aria-expanded', String(!collapsed));
