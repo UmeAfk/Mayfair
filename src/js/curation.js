@@ -157,6 +157,17 @@ window.MayfairCuration = (() => {
     }
     const error = make('p', 'curation-error'); error.id = 'curation-error'; error.setAttribute('role','status');
     const submit = make('button', 'primary curation-submit', 'Explore'); submit.type = 'submit';
+    const sharing = document.createElement('input');
+    sharing.type = 'checkbox';
+    if (location.pathname.startsWith('/interactive-web/')) {
+      const choice = make('label','sales-choice');
+      choice.append(sharing, 'Share my contact details, favourites and activity with the project sales team (optional).');
+      const notice = make('a','sales-notice','How we save your details and track activity');
+      notice.href = '/privacy';
+      notice.target = '_blank';
+      notice.rel = 'noopener';
+      form.append(choice, notice);
+    }
     form.append(error, submit);
     form.addEventListener('submit', async event => {
       event.preventDefault(); if (submitting) return;
@@ -173,7 +184,7 @@ window.MayfairCuration = (() => {
       }
       submitting = true; submit.disabled = true; submit.textContent = 'Preparing your favourites…'; error.textContent = '';
       try {
-        const result = await request('POST', {name,phone:'+91'+MayfairContact.nationalMobile(phone),consent:true,context:context()});
+        const result = await request('POST', {name,phone:'+91'+MayfairContact.nationalMobile(phone),consent:true,salesOptIn:sharing.checked,context:context()});
         profile = result.profile; loadError = '';
         document.documentElement.classList.remove('curation-locked'); emitChange(); await closeDialog();
       } catch (failure) { error.textContent = failure.message; }

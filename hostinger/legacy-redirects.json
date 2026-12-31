@@ -1,0 +1,93 @@
+{
+  "framework": null,
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "https://mayfair.vastuchitra.com/interactive-web/",
+      "permanent": false
+    },
+    {
+      "source": "/index",
+      "destination": "https://mayfair.vastuchitra.com/interactive-web/",
+      "permanent": false
+    },
+    {
+      "source": "/index.html",
+      "destination": "https://mayfair.vastuchitra.com/interactive-web/",
+      "permanent": false
+    },
+    {
+      "source": "/gallery",
+      "destination": "https://mayfair.vastuchitra.com/interactive-web/gallery",
+      "permanent": false
+    },
+    {
+      "source": "/gallery.html",
+      "destination": "https://mayfair.vastuchitra.com/interactive-web/gallery",
+      "permanent": false
+    },
+    {
+      "source": "/floor-plan",
+      "destination": "https://mayfair.vastuchitra.com/interactive-web/floor-plan",
+      "permanent": false
+    },
+    {
+      "source": "/floor-plan.html",
+      "destination": "https://mayfair.vastuchitra.com/interactive-web/floor-plan",
+      "permanent": false
+    },
+    {
+      "source": "/admin",
+      "destination": "https://mayfair.vastuchitra.com/admin",
+      "permanent": false
+    },
+    {
+      "source": "/admin.html",
+      "destination": "https://mayfair.vastuchitra.com/admin",
+      "permanent": false
+    },
+    {
+      "source": "/privacy",
+      "destination": "https://mayfair.vastuchitra.com/privacy",
+      "permanent": false
+    },
+    {
+      "source": "/privacy.html",
+      "destination": "https://mayfair.vastuchitra.com/privacy",
+      "permanent": false
+    },
+    {
+      "source": "/team",
+      "destination": "https://mayfair.vastuchitra.com/team",
+      "permanent": false
+    },
+    {
+      "source": "/team.html",
+      "destination": "https://mayfair.vastuchitra.com/team",
+      "permanent": false
+    },
+    {
+      "source": "/crm",
+      "destination": "https://mayfair.vastuchitra.com/crm",
+      "permanent": false
+    },
+    {
+      "source": "/crm.html",
+      "destination": "https://mayfair.vastuchitra.com/crm",
+      "permanent": false
+    },
+    {
+      "source": "/assets/:path*",
+      "destination": "https://mayfair.vastuchitra.com/assets/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/interactive-web/:path*",
+      "destination": "https://mayfair.vastuchitra.com/interactive-web/:path*",
+      "permanent": false
+    }
+  ],
+  "buildCommand": "",
+  "outputDirectory": ".",
+  "installCommand": ""
+}

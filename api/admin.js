@@ -1,11 +1,11 @@
 'use strict';
 const {randomBytes,createHash,scrypt,timingSafeEqual}=require('node:crypto');
 const {promisify}=require('node:util');
-const {query}=require('../server/curation-store.cjs');
+const {query,mysql,attempts}=require('../server/curation-store.cjs');
 const derive=promisify(scrypt), digest=value=>createHash('sha256').update(value).digest('hex');
 const cookieName='mayfair_admin';
 function reply(res,status,body){res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');res.end(JSON.stringify(body));}
-function cookie(req,res,token,age=28800){res.setHeader('Set-Cookie',`${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${process.env.VERCEL||req.socket?.encrypted?'; Secure':''}`);}
+function cookie(req,res,token,age=28800){res.setHeader('Set-Cookie',`${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${mysql||process.env.VERCEL||req.socket?.encrypted?'; Secure':''}`);}
 async function body(req){
   if(!String(req.headers['content-type']||'').startsWith('application/json'))throw Object.assign(new Error('Expected JSON'),{status:415});
   if(req.body&&typeof req.body==='object'){if(JSON.stringify(req.body).length>1024)throw Object.assign(new Error('Request too large'),{status:413});return req.body;}
@@ -82,7 +82,7 @@ module.exports=async(req,res)=>{
       if(!await authorised(req,hash))return reply(res,401,{error:'Sign in to continue.'});
       const {mode}=await body(req);
       if(![1,2,3].includes(mode))return reply(res,400,{error:'Invalid dimension mode.'});
-      await query('INSERT INTO mayfair_settings (id,dimension_mode) VALUES (1,$1) ON CONFLICT (id) DO UPDATE SET dimension_mode=excluded.dimension_mode',[mode]);
+      await query(mysql ? 'INSERT INTO mayfair_settings (id,dimension_mode) VALUES (1,$1) ON DUPLICATE KEY UPDATE dimension_mode=VALUES(dimension_mode)' : 'INSERT INTO mayfair_settings (id,dimension_mode) VALUES (1,$1) ON CONFLICT (id) DO UPDATE SET dimension_mode=excluded.dimension_mode',[mode]);
       return reply(res,200,{dimensionMode:mode});
     }
     if(req.method==='POST'){
@@ -90,10 +90,9 @@ module.exports=async(req,res)=>{
       const bucket=Math.floor(Date.now()/900000);
       const address=process.env.VERCEL?String(req.headers['x-forwarded-for']||'').split(',')[0]:req.socket?.remoteAddress||'local';
       for(const [key,maximum] of [[digest(hash+address)+':'+bucket,5],['global:'+bucket,30]]){
-        const [limit]=await query('INSERT INTO mayfair_admin_limits (key,bucket,attempts) VALUES ($1,$2,1) ON CONFLICT (key) DO UPDATE SET attempts=mayfair_admin_limits.attempts+1 RETURNING attempts',[key,bucket]);
-        if(Number(limit.attempts)>maximum){res.setHeader('Retry-After',String(900-Math.floor(Date.now()/1000)%900));return reply(res,429,{error:'Too many sign-in attempts. Please try again in 15 minutes.'});}
+        if(Number(await attempts(key,bucket))>maximum){res.setHeader('Retry-After',String(900-Math.floor(Date.now()/1000)%900));return reply(res,429,{error:'Too many sign-in attempts. Please try again in 15 minutes.'});}
       }
-      if(typeof input?.password!=='string'||input.password.length>128||!await checkPassword(input.password,hash))return reply(res,401,{error:'Incorrect password.'});
+      if(typeof input?.password!=='string'||(mysql && input.password.length<14)||input.password.length>128||!await checkPassword(input.password,hash))return reply(res,401,{error:'Incorrect password.'});
       const token=randomBytes(32).toString('hex');
       await Promise.all([
         query('DELETE FROM mayfair_admin_sessions WHERE expires_at<$1',[new Date().toISOString()]),
@@ -165,3 +164,7 @@ module.exports=async(req,res)=>{
     const page=Math.max(1,Math.min(100000,Number(url.searchParams.get('page'))||1));return reply(res,200,{...await data(search,50,(Math.floor(page)-1)*50),page:Math.floor(page)});
   }catch(error){console.error('Admin API:',error.code||'REQUEST_FAILED');reply(res,error.status||503,{error:error.status?error.message:'The dashboard is temporarily unavailable. Please try again.'});}
 };
+
+module.exports.authorised=authorised;
+module.exports.checkPassword=checkPassword;
+module.exports.body=body;

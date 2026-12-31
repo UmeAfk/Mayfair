@@ -53,6 +53,7 @@ schema.push(`CREATE TABLE IF NOT EXISTS mayfair_settings (
 
 async function store() {
   if (!ready) ready = (async () => {
+    if (process.env.DB_ENGINE === 'mysql') return require('./mysql.cjs').query;
     if (process.env.DATABASE_URL) {
       const { Pool } = require('pg');
       const url = new URL(process.env.DATABASE_URL);
@@ -81,6 +82,10 @@ async function store() {
         (SELECT COUNT(*) FROM mayfair_activity a WHERE a.visitor_id=v.id) AS page_views,
         (SELECT COUNT(*) FROM mayfair_favourites f WHERE f.visitor_id=v.id) AS favourite_count
       FROM mayfair_visitors v`;
+    if (process.env.MAYFAIR_LOCAL_DB && !process.env.DATABASE_URL) {
+      await connection('CREATE TABLE IF NOT EXISTS crm_agents (login TEXT PRIMARY KEY,password_hash TEXT NOT NULL,created_at TEXT NOT NULL)');
+      await connection('CREATE TABLE IF NOT EXISTS crm_sessions (token_hash TEXT PRIMARY KEY, login TEXT NOT NULL REFERENCES crm_agents(login) ON DELETE CASCADE, expires_at TEXT NOT NULL)');
+    }
     const statements=[...schema.slice(1), schema[0],
       ...['activity','visits','unit_clicks','favourite_events'].map(name=>
         `CREATE INDEX IF NOT EXISTS mayfair_${name}_visitor ON mayfair_${name}(visitor_id)`),
@@ -91,9 +96,24 @@ async function store() {
         `DO $$ BEGIN IF to_regclass('mayfair_visitor_summary') IS NULL THEN
          ${summaryView.replace('CREATE VIEW IF NOT EXISTS','CREATE VIEW')}; END IF; END $$`].join(';\n'));
     }else for(const sql of [...statements,summaryView])await connection(sql);
+    if (process.env.MAYFAIR_LOCAL_DB && !process.env.DATABASE_URL) {
+      const columns=await connection("SELECT name FROM pragma_table_info('mayfair_visitors')");
+      if (!columns.some(c=>c.name==='sales_opt_in')) await connection('ALTER TABLE mayfair_visitors ADD COLUMN sales_opt_in INTEGER NOT NULL DEFAULT 0');
+    }
     return connection;
   })().catch(error => { ready = null; throw error; });
   return ready;
 }
 
 exports.query = async (sql, params) => (await store())(sql, params);
+
+exports.mysql = process.env.DB_ENGINE === 'mysql';
+exports.attempts = async (key,bucket) => {
+  if (exports.mysql) {
+    await exports.query('INSERT INTO mayfair_admin_limits (rate_key,bucket,attempts) VALUES ($1,$2,1) ON DUPLICATE KEY UPDATE attempts=attempts+1',[key,bucket]);
+    const [row]=await exports.query('SELECT attempts FROM mayfair_admin_limits WHERE rate_key=$1',[key]);
+    return row.attempts;
+  }
+  const [row]=await exports.query('INSERT INTO mayfair_admin_limits (key,bucket,attempts) VALUES ($1,$2,1) ON CONFLICT (key) DO UPDATE SET attempts=mayfair_admin_limits.attempts+1 RETURNING attempts',[key,bucket]);
+  return row.attempts;
+};

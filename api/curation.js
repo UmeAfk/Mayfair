@@ -1,7 +1,7 @@
 'use strict';
 
 const { randomBytes, randomUUID, createHash } = require('node:crypto');
-const { query } = require('../server/curation-store.cjs');
+const { query, mysql, attempts } = require('../server/curation-store.cjs');
 const { normaliseName, validName, nationalMobile, validMobile } = require('../src/js/contact-validation.js');
 const cookieName = 'mayfair_collection';
 const consentVersion = '2026-12-collection-v2';
@@ -21,7 +21,7 @@ function reply(res, status, value) {
 }
 
 function cookie(req, res, token, clear = false) {
-  const secure = process.env.VERCEL || req.socket?.encrypted;
+  const secure = mysql || process.env.VERCEL || req.socket?.encrypted;
   res.setHeader('Set-Cookie', `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${clear ? 0 : 7776000}${secure ? '; Secure' : ''}`);
 }
 
@@ -104,13 +104,21 @@ module.exports = async function handler(req, res) {
       if (body.consent !== true) return reply(res, 400, { error: 'Please agree to the favourites data-use notice to continue.' });
       const phone = '+91' + nationalMobile(body.phone);
       const ip = trimmed(process.env.VERCEL ? req.headers['x-forwarded-for'] : req.socket?.remoteAddress, 100);
-      const key = hash(ip), now = Date.now();
+      const key = hash(mysql ? phone : ip), now = Date.now();
       if (registrations.size > 1000) for (const [key, value] of registrations) if (now - value.start > 3600000) registrations.delete(key);
       const limit = registrations.get(key);
       if (limit && now - limit.start < 3600000 && limit.count >= 12) return reply(res, 429, { error: 'Please try again later.' });
       registrations.set(key, limit && now - limit.start < 3600000 ? { start: limit.start, count: limit.count + 1 } : { start: now, count: 1 });
       const token = randomBytes(32).toString('hex'), id = randomUUID(), created = new Date().toISOString();
-      await query(`INSERT INTO mayfair_visitors
+      if (mysql || (process.env.MAYFAIR_LOCAL_DB && !process.env.DATABASE_URL && !process.env.VERCEL)) {
+        const bucket = Math.floor(now/900000);
+        if (await attempts('signups:'+bucket,bucket)>500)
+          return reply(res,429,{error:'Please try again later.'});
+        await query(`INSERT INTO mayfair_visitors
+          (id,token_hash,name,phone,consent_version,created_at,context,sales_opt_in)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+          [id,hash(token),name,phone,'mayfair-v3',created,context(req,body.context),body.salesOptIn===true?1:0]);
+      } else await query(`INSERT INTO mayfair_visitors
         (id, token_hash, name, phone, callback_requested, consent_version, created_at, context)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
       [id, hash(token), name, phone, 0, consentVersion, created, context(req, body.context)]);
@@ -140,10 +148,13 @@ module.exports = async function handler(req, res) {
         (id,visitor_id,session_id,floor,unit,page,browser,browser_version,operating_system,device_type,
          screen_width,screen_height,language,timezone,city,region,country,started_at,last_seen_at,click_count,active_seconds)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
-        ON CONFLICT (id) DO UPDATE SET last_seen_at=excluded.last_seen_at,
+        ${mysql ? `ON DUPLICATE KEY UPDATE
+          last_seen_at=IF(visitor_id=VALUES(visitor_id),GREATEST(last_seen_at,VALUES(last_seen_at)),last_seen_at),
+          click_count=IF(visitor_id=VALUES(visitor_id),GREATEST(click_count,VALUES(click_count)),click_count),
+          active_seconds=IF(visitor_id=VALUES(visitor_id),GREATEST(active_seconds,VALUES(active_seconds)),active_seconds)` : `ON CONFLICT (id) DO UPDATE SET last_seen_at=excluded.last_seen_at,
         click_count=CASE WHEN excluded.click_count > mayfair_activity.click_count THEN excluded.click_count ELSE mayfair_activity.click_count END,
         active_seconds=CASE WHEN excluded.active_seconds > mayfair_activity.active_seconds THEN excluded.active_seconds ELSE mayfair_activity.active_seconds END
-        WHERE mayfair_activity.visitor_id=excluded.visitor_id`,
+        WHERE mayfair_activity.visitor_id=excluded.visitor_id`}`,
       [a.id,visitor.id,a.sessionId,c.floor,c.unit,a.page,browser,match?.[2] || '',os,device,
         Math.max(0,Math.min(20000,Number(a.screenWidth)||0)),Math.max(0,Math.min(20000,Number(a.screenHeight)||0)),
         c.language,c.timezone,c.city,c.region,c.country,
@@ -153,7 +164,7 @@ module.exports = async function handler(req, res) {
       await query('INSERT INTO mayfair_visits (id,visitor_id,created_at,context) VALUES ($1,$2,$3,$4)',
         [randomUUID(), visitor.id, new Date().toISOString(), context(req, body.context)]);
     } else if (body.action === 'favourite' && availableUnits.has(body.unit) && typeof body.saved === 'boolean') {
-      if (body.saved) await query('INSERT INTO mayfair_favourites (visitor_id,unit,created_at) VALUES ($1,$2,$3) ON CONFLICT (visitor_id,unit) DO NOTHING',
+      if (body.saved) await query(mysql ? 'INSERT INTO mayfair_favourites (visitor_id,unit,created_at) VALUES ($1,$2,$3) ON DUPLICATE KEY UPDATE unit=VALUES(unit)' : 'INSERT INTO mayfair_favourites (visitor_id,unit,created_at) VALUES ($1,$2,$3) ON CONFLICT (visitor_id,unit) DO NOTHING',
         [visitor.id, body.unit, new Date().toISOString()]);
       else await query('DELETE FROM mayfair_favourites WHERE visitor_id = $1 AND unit = $2', [visitor.id, body.unit]);
       await query('INSERT INTO mayfair_favourite_events (id,visitor_id,unit,floor,action,occurred_at) VALUES ($1,$2,$3,$4,$5,$6)',

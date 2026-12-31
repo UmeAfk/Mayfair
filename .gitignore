@@ -12,3 +12,7 @@ __pycache__/
 *.log
 recordings/
 .local-data/
+
+# Local hosting handoff and internal rollout notes
+/HOSTINGER.local.md
+/MIGRATION-CHECKLIST.md

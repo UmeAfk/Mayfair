@@ -4,7 +4,7 @@ This viewer has public static images and a server-side collection API. The name/
 
 ## Protections included
 
-- Vercel deploys the generated `dist/` public directory and the API functions with their server dependencies. The static build uses an extension allowlist and rejects symlinks. It excludes repository metadata, tools, environment files, keys, and local database files.
+- Hostinger runs the Node service. Express serves public pages, scripts and media from allowlisted paths. Keep credentials and local databases outside the upload.
 - `.env` variants and private key files are ignored by Git and deployment uploads. Ignore rules do not remove previously committed secrets. If a real secret is ever committed, revoke/rotate it and remove it from history as appropriate.
 - No credentials should be placed in HTML, JavaScript, CSS, URLs, or images. Moving a secret into a frontend environment variable does not hide it; any future service credential belongs on a server or in the hosting secret store.
 - URL inputs are reduced to known floors, residence modes, areas, lighting modes, and measurement units. UI text uses `textContent`; HTML injection APIs and inline script handlers are not used.
@@ -15,11 +15,11 @@ This viewer has public static images and a server-side collection API. The name/
 
 ## Production rate limiting
 
-The Node local preview supports the same collection API as production. The API has a basic registration throttle per server instance; this is not a distributed rate limiter. Vercel static traffic is served by its CDN, so production abuse controls must run at the edge. The older standalone Python static preview does not support collections; use `npm run dev`.
+The API has a per-process throttle. Review Hostinger edge protection separately from the application limits.
 
-In the deployed project's Vercel dashboard, open Firewall and create an IP-based rate-limit rule for the viewer. Start in logging mode and choose the threshold from real traffic: each page needs multiple image, font, CSS, and JS requests, and visitors may share a public IP. Then enable enforcement after checking legitimate floor browsing and the immersive tour. Availability and pricing depend on the project's plan. No live hosting configuration is changed by this repository update.
+Monitor shared IPs and normal browsing traffic before applying network limits. Keep owner and sales access separate and verify session revocation after staff changes.
 
-Reference: [Vercel WAF rate limiting](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting).
+
 
 ## Verification
 

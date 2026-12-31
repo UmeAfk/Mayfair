@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sales · Mayfair</title><link rel="stylesheet" href="/project.css"><script defer src="/sales.js"></script></head>
+<body><main>
+<small>Metropolitan Mayfair</small>
+<header><h1 id="title">Sales</h1><button id="logout" hidden>Sign out</button></header>
+<form id="access" hidden>
+<label>Sales ID<input name="login" autocomplete="username" required maxlength="48"></label>
+<label>Password<input name="password" type="password" required autocomplete="current-password"></label>
+<button>Sign in</button></form>
+<section id="team" hidden>
+<a href="/admin">← Owner dashboard</a><p id="sharing"></p>
+<form id="create"><label>New sales ID<input name="login" required maxlength="48" placeholder="sales-01" autocomplete="off"></label><button>Create login</button></form>
+<dialog><h2>Save this login now</h2><p>This password is shown once. Send it privately.</p><code></code><form method="dialog"><button>Done</button></form></dialog>
+</section>
+<p id="message" role="status"></p>
+<div class="grid"><table hidden></table></div>
+<footer hidden><button id="previous">Previous</button><span></span><button id="next">Next</button></footer>
+</main></body></html>
